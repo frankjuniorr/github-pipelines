@@ -1,0 +1,32 @@
+name: AI release summary
+description: >-
+  Summarise the release tagged at HEAD with a model on OpenRouter. Writes nothing, and succeeds,
+  when there is no API key or the request fails.
+
+inputs:
+  api-key:
+    description: OpenRouter API key. Empty skips the summary.
+    required: false
+    default: ""
+  model:
+    description: OpenRouter model id.
+    required: true
+  tag:
+    description: Tag being released.
+    required: true
+  output:
+    description: Absolute path of the Markdown file to write.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        API_KEY: ${{ inputs.api-key }}
+        MODEL: ${{ inputs.model }}
+        TAG: ${{ inputs.tag }}
+        OUTPUT: ${{ inputs.output }}
+        REPOSITORY: ${{ github.repository }}
+        SCRIPT: ${{ github.action_path }}/summarize.py
+      run: python3 -I "$SCRIPT"
