@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 - 2026-12-12
+
+### Features
+
+- **release:** add extra-notes input, ignore CHANGELOG.md in the summary (#6) (facd3c8)
+
 ## 1.1.0 - 2026-12-12
 
 ### Features
