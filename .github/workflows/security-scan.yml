@@ -1,0 +1,99 @@
+name: Security scan
+
+# gitleaks over the full history and Trivy over the file system. Documentation: docs/security-scan.md
+
+on:
+  workflow_call:
+    inputs:
+      gitleaks:
+        description: Look for secrets in the whole git history.
+        type: boolean
+        required: false
+        default: true
+      trivy:
+        description: Scan the repository for vulnerabilities, misconfigurations and secrets.
+        type: boolean
+        required: false
+        default: true
+      trivy-skip-dirs:
+        description: Comma-separated directories Trivy ignores.
+        type: string
+        required: false
+        default: ""
+      trivy-severity:
+        description: Severities that fail the run.
+        type: string
+        required: false
+        default: HIGH,CRITICAL
+
+permissions: {}
+
+env:
+  TRIVY_VERSION: v0.77.0
+
+jobs:
+  gitleaks:
+    name: gitleaks
+    if: inputs.gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git --redact --verbose --exit-code 1 /repo
+
+  trivy:
+    name: Trivy (filesystem)
+    if: inputs.trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # SARIF upload
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Trivy
+        id: trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: ${{ inputs.trivy-severity }}
+          ignore-unfixed: true
+          skip-dirs: ${{ inputs.trivy-skip-dirs }}
+          format: sarif
+          output: trivy-fs.sarif
+          limit-severities-for-sarif: true
+          exit-code: "1"
+      # The SARIF run prints nothing, so list the findings in the log when it fails.
+      - name: Show findings
+        if: failure() && steps.trivy.outcome == 'failure'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          skip-setup-trivy: true
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: ${{ inputs.trivy-severity }}
+          ignore-unfixed: true
+          skip-dirs: ${{ inputs.trivy-skip-dirs }}
+          format: table
+      - name: Upload SARIF
+        if: ${{ !cancelled() && hashFiles('trivy-fs.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
