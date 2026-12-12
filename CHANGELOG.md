@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 - 2026-12-12
+
+### Features
+
+- add docker-publish reusable workflow (#9) (a4f4b71)
+
 ## 1.3.0 - 2026-12-12
 
 ### Features
