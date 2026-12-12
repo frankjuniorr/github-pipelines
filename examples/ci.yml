@@ -1,0 +1,21 @@
+# Copy the jobs into the consumer's CI workflow.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  lint:
+    permissions:
+      contents: read
+    uses: frankjuniorr/github-pipelines/.github/workflows/lint.yml@v1
+
+  security:
+    permissions:
+      contents: read
+      security-events: write
+    uses: frankjuniorr/github-pipelines/.github/workflows/security-scan.yml@v1

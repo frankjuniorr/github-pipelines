@@ -12,8 +12,8 @@ copies.
 | Component | Type | Purpose | Status |
 |---|---|---|---|
 | [`release.yml`](docs/release.md) | reusable workflow | GitHub Release from a SemVer tag, notes by git-cliff | available |
-| `lint.yml` | reusable workflow | hadolint and actionlint | planned |
-| `security-scan.yml` | reusable workflow | gitleaks and Trivy | planned |
+| [`lint.yml`](docs/lint.md) | reusable workflow | hadolint and actionlint | available |
+| [`security-scan.yml`](docs/security-scan.md) | reusable workflow | gitleaks and Trivy | available |
 | `docker-publish.yml` | reusable workflow | Multi-arch image build, scan, SBOM and signing | planned |
 | `ci-go.yml` | reusable workflow | Go vet, lint, tests and vulnerability check | planned |
 

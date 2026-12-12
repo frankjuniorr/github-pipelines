@@ -1,0 +1,63 @@
+name: Lint
+
+# Lints the caller's workflows and Dockerfiles. Documentation: docs/lint.md
+
+on:
+  workflow_call:
+    inputs:
+      actionlint:
+        description: Lint the GitHub Actions workflows.
+        type: boolean
+        required: false
+        default: true
+      hadolint-dockerfiles:
+        description: Dockerfiles to lint, separated by spaces or new lines. Empty skips hadolint.
+        type: string
+        required: false
+        default: Dockerfile
+      hadolint-config:
+        description: Path of a hadolint configuration file.
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+jobs:
+  actionlint:
+    name: actionlint
+    if: inputs.actionlint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: actionlint
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo \
+            rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+
+  hadolint:
+    name: hadolint
+    if: inputs.hadolint-dockerfiles != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: hadolint
+        env:
+          DOCKERFILES: ${{ inputs.hadolint-dockerfiles }}
+          CONFIG: ${{ inputs.hadolint-config }}
+          IMAGE: hadolint/hadolint:v2.14.0@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e
+        run: |
+          mapfile -t files < <(tr -s '[:space:]' '\n' <<< "$DOCKERFILES" | sed '/^$/d')
+          args=()
+          if [[ -n "$CONFIG" ]]; then args+=(--config "$CONFIG"); fi
+          docker run --rm -v "$PWD:/repo:ro" -w /repo "$IMAGE" hadolint "${args[@]}" "${files[@]}"
