@@ -22,3 +22,16 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 - **Secrets:** declare them explicitly under `workflow_call.secrets`.
 - **Documentation:** every component ships with its inputs, outputs, secrets, permissions and a
   usage example.
+
+## Versioning
+
+The repository is versioned as a whole with [SemVer](https://semver.org), released with
+`just release X.Y.Z`.
+
+- `vX.Y.Z` tags are immutable (enforced by a tag ruleset).
+- `v1` moves to the newest `1.x.y` release.
+- **Breaking change** (major): removing or renaming a component, input or output; adding a required
+  input or secret; requiring a new permission from the caller. Mark the commit with `!` or a
+  `BREAKING CHANGE:` footer.
+- **Minor:** a new component or a new optional input.
+- **Patch:** fixes and dependency updates that keep the contract.

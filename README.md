@@ -9,11 +9,9 @@ copies.
 
 ## Catalog
 
-Nothing is published yet. Planned components:
-
 | Component | Type | Purpose | Status |
 |---|---|---|---|
-| `release.yml` | reusable workflow | GitHub Release from a SemVer tag, notes by git-cliff | planned |
+| [`release.yml`](docs/release.md) | reusable workflow | GitHub Release from a SemVer tag, notes by git-cliff | available |
 | `lint.yml` | reusable workflow | hadolint and actionlint | planned |
 | `security-scan.yml` | reusable workflow | gitleaks and Trivy | planned |
 | `docker-publish.yml` | reusable workflow | Multi-arch image build, scan, SBOM and signing | planned |
@@ -21,6 +19,9 @@ Nothing is published yet. Planned components:
 
 Each published component documents its inputs, outputs, secrets and permissions here or in
 [`docs/`](docs/), with a usage example in [`examples/`](examples/).
+
+Call a component by its major tag (`@v1`) or by commit SHA. See
+[versioning](CONTRIBUTING.md#versioning).
 
 ## Layout
 
