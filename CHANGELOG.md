@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 - 2026-12-12
+
+### Features
+
+- **docker-publish:** add labels input and delete the test image (#10) (8bb291d)
+
 ## 1.4.0 - 2026-12-12
 
 ### Features
