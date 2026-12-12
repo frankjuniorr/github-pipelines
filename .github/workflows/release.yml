@@ -11,6 +11,11 @@ on:
         type: string
         required: false
         default: deepseek/deepseek-v4.1-flash
+      extra-notes:
+        description: Markdown added to the release body, between the summary and the commit list.
+        type: string
+        required: false
+        default: ""
     secrets:
       OPENROUTER_API_KEY:
         description: Enables the AI summary. Without it only the git-cliff notes are published.
@@ -85,12 +90,16 @@ jobs:
           NOTES: ${{ runner.temp }}/notes.md
           SUMMARY: ${{ runner.temp }}/summary.md
           BODY: ${{ runner.temp }}/body.md
+          EXTRA_NOTES: ${{ inputs.extra-notes }}
         run: |
           previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*.*' --match '[0-9]*.*' HEAD^ 2>/dev/null || true)"
           {
             if [[ -s "$SUMMARY" ]]; then
               cat "$SUMMARY"
               printf '\n---\n\n'
+            fi
+            if [[ -n "$EXTRA_NOTES" ]]; then
+              printf '%s\n\n' "$EXTRA_NOTES"
             fi
             cat "$NOTES"
             if [[ -n "$previous" ]]; then
