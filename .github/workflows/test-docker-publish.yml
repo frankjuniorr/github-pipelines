@@ -1,0 +1,78 @@
+name: Test docker-publish
+
+# Pull requests build and scan the test image. main publishes it and verifies the signature.
+
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/docker-publish.yml
+      - .github/workflows/test-docker-publish.yml
+      - tests/image/**
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: test-docker-publish-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docker-publish.yml
+    with:
+      image: frankjuniorr/github-pipelines/test-image
+      context: tests/image
+      build-args: VERSION=pr
+      smoke-test: docker run --rm "$IMAGE" | grep -q 'test image pr'
+      push: false
+
+  publish:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/docker-publish.yml
+    with:
+      image: frankjuniorr/github-pipelines/test-image
+      context: tests/image
+      build-args: VERSION=main
+      smoke-test: docker run --rm "$IMAGE" | grep -q 'test image main'
+
+  verify:
+    name: Verify signature and provenance
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+      attestations: read
+    env:
+      IMAGE: ${{ needs.publish.outputs.image }}@${{ needs.publish.outputs.digest }}
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: cosign verify
+        run: |
+          cosign verify "$IMAGE" \
+            --certificate-identity-regexp '^https://github\.com/frankjuniorr/github-pipelines/\.github/workflows/docker-publish\.yml@' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-github-workflow-repository "$GITHUB_REPOSITORY"
+      - name: gh attestation verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify "oci://$IMAGE" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow frankjuniorr/github-pipelines/.github/workflows/docker-publish.yml

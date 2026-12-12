@@ -1,0 +1,207 @@
+name: Docker publish
+
+# Builds an image, scans it before anything is published, pushes it multi-arch to GHCR with SBOM and
+# provenance, then signs and attests it. Documentation: docs/docker-publish.md
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        description: Image name under ghcr.io. Defaults to the caller's owner/repo.
+        type: string
+        required: false
+        default: ""
+      context:
+        description: Build context.
+        type: string
+        required: false
+        default: "."
+      dockerfile:
+        description: Dockerfile path. Defaults to <context>/Dockerfile.
+        type: string
+        required: false
+        default: ""
+      platforms:
+        description: Platforms to publish, comma-separated.
+        type: string
+        required: false
+        default: linux/amd64,linux/arm64
+      build-args:
+        description: Build arguments, one KEY=value per line.
+        type: string
+        required: false
+        default: ""
+      tags:
+        description: docker/metadata-action tag rules. Replaces the default rules.
+        type: string
+        required: false
+        default: ""
+      smoke-test:
+        description: Shell command run before publishing, with the local image name in $IMAGE.
+        type: string
+        required: false
+        default: ""
+      scan-severity:
+        description: Severities that block publishing.
+        type: string
+        required: false
+        default: HIGH,CRITICAL
+      scan-fail:
+        description: Whether a finding stops the publication.
+        type: boolean
+        required: false
+        default: true
+      push:
+        description: Publish and sign. When false the image is only built and scanned.
+        type: boolean
+        required: false
+        default: true
+    outputs:
+      image:
+        description: Image name, without tag.
+        value: ${{ jobs.publish.outputs.image }}
+      digest:
+        description: Digest of the published image index. Empty when push is false.
+        value: ${{ jobs.publish.outputs.digest }}
+      version:
+        description: Version chosen by the tag rules.
+        value: ${{ jobs.publish.outputs.version }}
+
+env:
+  REGISTRY: ghcr.io
+  TRIVY_VERSION: v0.77.0
+
+jobs:
+  publish:
+    name: Build, scan and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # No "permissions" here on purpose: the job takes exactly what the caller grants, so a build
+    # without push can run with contents: read only.
+    outputs:
+      image: ${{ steps.name.outputs.image }}
+      digest: ${{ steps.push.outputs.digest }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve names and tags
+        id: name
+        env:
+          NAME: ${{ inputs.image || github.repository }}
+          CONTEXT: ${{ inputs.context }}
+          DOCKERFILE: ${{ inputs.dockerfile }}
+          TAG_RULES: ${{ inputs.tags }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          latest=false
+          if [[ "$REF_TYPE" == "tag" && "$REF_NAME" != *-* ]] || [[ "$REF_NAME" == "$DEFAULT_BRANCH" ]]; then
+            latest=true
+          fi
+          if [[ -z "$TAG_RULES" ]]; then
+            TAG_RULES="type=semver,pattern={{version}}
+          type=semver,pattern={{major}}.{{minor}}
+          type=sha,prefix=sha-
+          type=raw,value=latest,enable=$latest"
+          fi
+          {
+            echo "image=${REGISTRY}/${NAME,,}"
+            echo "scope=${NAME//\//-}"
+            echo "dockerfile=${DOCKERFILE:-$CONTEXT/Dockerfile}"
+            echo "tags<<TAGS_EOF"
+            echo "$TAG_RULES"
+            echo "TAGS_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.name.outputs.image }}
+          flavor: latest=false
+          tags: ${{ steps.name.outputs.tags }}
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # 1) Gate: build for amd64, load it locally, test and scan before anything is published.
+      - name: Build for testing
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ steps.name.outputs.dockerfile }}
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: local/image:scan
+          build-args: ${{ inputs.build-args }}
+          cache-from: type=gha,scope=${{ steps.name.outputs.scope }}
+          cache-to: type=gha,scope=${{ steps.name.outputs.scope }},mode=max
+
+      - name: Smoke test
+        if: inputs.smoke-test != ''
+        env:
+          IMAGE: local/image:scan
+          SMOKE_TEST: ${{ inputs.smoke-test }}
+        run: bash -euo pipefail -c "$SMOKE_TEST"
+
+      - name: Trivy gate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: local/image:scan
+          scanners: vuln,secret
+          severity: ${{ inputs.scan-severity }}
+          ignore-unfixed: true
+          exit-code: ${{ inputs.scan-fail && '1' || '0' }}
+
+      # 2) Publish multi-arch with SBOM and SLSA provenance.
+      - name: Log in to GHCR
+        if: inputs.push
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push
+        id: push
+        if: inputs.push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ steps.name.outputs.dockerfile }}
+          platforms: ${{ inputs.platforms }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          build-args: ${{ inputs.build-args }}
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha,scope=${{ steps.name.outputs.scope }}
+          cache-to: type=gha,scope=${{ steps.name.outputs.scope }},mode=max
+
+      # 3) Sign (keyless, Sigstore through GitHub OIDC) and attest.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: inputs.push
+
+      - name: Cosign sign
+        if: inputs.push
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      - name: Build provenance attestation
+        if: inputs.push
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.name.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
