@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 - 2026-12-12
+
+### Features
+
+- **release:** add optional AI summary to release notes (#5) (0499e63)
+
 ## 1.0.0 - 2026-12-12
 
 ### Features
