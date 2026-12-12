@@ -19,6 +19,7 @@ it with cosign (keyless) and attests it. See
 | `dockerfile` | `<context>/Dockerfile` | |
 | `platforms` | `linux/amd64,linux/arm64` | |
 | `build-args` | | one `KEY=value` per line |
+| `labels` | | extra or overriding labels, one `key=value` per line |
 | `tags` | see below | [metadata-action](https://github.com/docker/metadata-action) rules |
 | `smoke-test` | | command run before publishing, image name in `$IMAGE` |
 | `scan-severity` | `HIGH,CRITICAL` | |
