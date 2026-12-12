@@ -1,0 +1,26 @@
+name: Release notes
+description: >-
+  Write the git-cliff notes of the tag checked out in the workspace to a file. Uses the workspace's
+  cliff.toml when present, otherwise the shared one next to this action.
+
+inputs:
+  output:
+    description: Absolute path of the Markdown file to write.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        OUTPUT: ${{ inputs.output }}
+        SHARED_CONFIG: ${{ github.action_path }}/cliff.toml
+        IMAGE: orhunp/git-cliff:2.14.2@sha256:1e696a381a1b0366bb6ccbb6bd4e50e73473fda88eab3a757b95e0d0d66c9531
+      run: |
+        config="$SHARED_CONFIG"
+        if [[ -f cliff.toml ]]; then config="$PWD/cliff.toml"; fi
+        out="$(mktemp -d)"
+        docker run --rm --user "$(id -u):$(id -g)" \
+          -v "$PWD:/app:ro" -v "$config:/cliff.toml:ro" -v "$out:/out" \
+          "$IMAGE" --config /cliff.toml --current --use-branch-tags --strip all --output /out/notes.md
+        cp "$out/notes.md" "$OUTPUT"
