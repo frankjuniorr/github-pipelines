@@ -8,15 +8,23 @@ set -euo pipefail
 OP_ITEM="${OP_ITEM:-Openrouter}"
 OP_FIELD="${OP_FIELD:-Api Key - Github Release}"
 
+calls_release() {
+  local path
+  for path in $(gh api "repos/$1/contents/.github/workflows" -q '.[].path' 2>/dev/null); do
+    if gh api "repos/$1/contents/$path" -H 'Accept: application/vnd.github.raw' 2>/dev/null \
+      | grep -E 'uses: +[^ ]+/github-pipelines/\.github/workflows/release\.yml@' >/dev/null; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 discover() {
   local owner repo
   owner="$(gh api user --jq .login)"
   echo "$owner/github-pipelines"
   for repo in $(gh repo list "$owner" --no-archived --limit 200 --json nameWithOwner -q '.[].nameWithOwner'); do
-    if gh api "repos/$repo/contents/.github/workflows/release.yml" -H 'Accept: application/vnd.github.raw' 2>/dev/null \
-      | grep -q 'github-pipelines/.github/workflows/release.yml'; then
-      echo "$repo"
-    fi
+    if calls_release "$repo"; then echo "$repo"; fi
   done
 }
 
