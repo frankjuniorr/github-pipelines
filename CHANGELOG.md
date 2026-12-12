@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 - 2026-12-12
+
+### Features
+
+- add lint and security-scan workflows (#7) (8017669)
+
 ## 1.2.0 - 2026-12-12
 
 ### Features
