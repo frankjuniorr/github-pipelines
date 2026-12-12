@@ -1,6 +1,7 @@
 name: Test docker-publish
 
-# Pull requests build and scan the test image. main publishes it and verifies the signature.
+# Pull requests build and scan the test image. main publishes it, verifies the signature and then
+# deletes the package, so no test image is left behind.
 
 on:
   pull_request:
@@ -76,3 +77,16 @@ jobs:
         run: |
           gh attestation verify "oci://$IMAGE" --repo "$GITHUB_REPOSITORY" \
             --signer-workflow frankjuniorr/github-pipelines/.github/workflows/docker-publish.yml
+
+  cleanup:
+    name: Delete the test image
+    needs: [publish, verify]
+    if: always() && needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "users/$GITHUB_REPOSITORY_OWNER/packages/container/github-pipelines%2Ftest-image"

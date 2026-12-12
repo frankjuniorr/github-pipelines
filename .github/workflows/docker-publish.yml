@@ -36,6 +36,11 @@ on:
         type: string
         required: false
         default: ""
+      labels:
+        description: Extra or overriding image labels, one key=value per line.
+        type: string
+        required: false
+        default: ""
       smoke-test:
         description: Shell command run before publishing, with the local image name in $IMAGE.
         type: string
@@ -124,6 +129,7 @@ jobs:
           images: ${{ steps.name.outputs.image }}
           flavor: latest=false
           tags: ${{ steps.name.outputs.tags }}
+          labels: ${{ inputs.labels }}
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
