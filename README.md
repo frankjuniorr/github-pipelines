@@ -1,0 +1,41 @@
+# github-pipelines
+
+[![Validate](https://github.com/frankjuniorr/github-pipelines/actions/workflows/validate.yml/badge.svg)](https://github.com/frankjuniorr/github-pipelines/actions/workflows/validate.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Single source of truth for the reusable GitHub Actions workflows, composite actions and pipeline
+scripts used across my repositories. Consumer repositories call these instead of keeping their own
+copies.
+
+## Catalog
+
+Nothing is published yet. Planned components:
+
+| Component | Type | Purpose | Status |
+|---|---|---|---|
+| `release.yml` | reusable workflow | GitHub Release from a SemVer tag, notes by git-cliff | planned |
+| `lint.yml` | reusable workflow | hadolint and actionlint | planned |
+| `security-scan.yml` | reusable workflow | gitleaks and Trivy | planned |
+| `docker-publish.yml` | reusable workflow | Multi-arch image build, scan, SBOM and signing | planned |
+| `ci-go.yml` | reusable workflow | Go vet, lint, tests and vulnerability check | planned |
+
+Each published component documents its inputs, outputs, secrets and permissions here or in
+[`docs/`](docs/), with a usage example in [`examples/`](examples/).
+
+## Layout
+
+```
+.github/workflows/   reusable workflows (workflow_call) and this repository's own CI
+actions/<name>/      composite actions (action.yml) and the scripts they run
+renovate/            shared Renovate presets
+examples/            caller workflows ready to copy
+docs/                component documentation
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
