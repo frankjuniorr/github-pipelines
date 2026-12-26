@@ -1,0 +1,91 @@
+name: Deploy to the homelab
+
+# Bumps the image tag of an app chart in the homelab repository, where Argo CD deploys from.
+# Documentation: docs/deploy-homelab.md
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to deploy, the image tag (X.Y.Z).
+        type: string
+        required: true
+      app:
+        description: Chart folder under k8s/ in the deploy repository. Defaults to the caller's repository name.
+        type: string
+        required: false
+        default: ""
+      deploy-repo:
+        description: Repository that holds the charts.
+        type: string
+        required: false
+        default: frankjuniorr/homelab
+    secrets:
+      HOMELAB_DEPLOY_TOKEN:
+        description: Fine-grained token limited to the deploy repository (contents and pull requests).
+        required: true
+
+jobs:
+  deploy:
+    name: Bump the chart and merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    concurrency:
+      group: deploy-homelab
+      cancel-in-progress: false
+    steps:
+      - name: Bump the chart and merge
+        env:
+          GH_TOKEN: ${{ secrets.HOMELAB_DEPLOY_TOKEN }}
+          DEPLOY_REPO: ${{ inputs.deploy-repo }}
+          VERSION: ${{ inputs.version }}
+          APP_INPUT: ${{ inputs.app }}
+          CALLER: ${{ github.event.repository.name }}
+        run: |
+          set -euo pipefail
+          APP="${APP_INPUT:-$CALLER}"
+          [[ -n "$GH_TOKEN" ]] || { echo "::error::the HOMELAB_DEPLOY_TOKEN secret is not set"; exit 1; }
+          [[ "$APP" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "::error::invalid app name"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::invalid version"; exit 1; }
+
+          gh auth setup-git
+          gh repo clone "$DEPLOY_REPO" deploy -- --depth 1
+          cd deploy
+
+          values="k8s/$APP/values.yaml"
+          [[ -f "$values" ]] || { echo "::error::$values does not exist in $DEPLOY_REPO"; exit 1; }
+          current="$(yq -r '.image.tag' "$values")"
+          if [[ "$(printf '%s\n%s\n' "$VERSION" "$current" | sort -V | tail -n1)" == "$current" ]]; then
+            echo "::notice::the chart is already at $current, nothing to deploy"
+            exit 0
+          fi
+          sed -i -E "s/^(  tag: )\"[^\"]*\"/\1\"$VERSION\"/" "$values"
+          [[ "$(yq -r '.image.tag' "$values")" == "$VERSION" ]] || { echo "::error::could not set image.tag"; exit 1; }
+          if [[ "$(yq -r '.dependencies | length' "k8s/$APP/Chart.yaml")" != 0 ]]; then
+            helm dependency build "k8s/$APP" > /dev/null
+          fi
+          helm template "$APP" "k8s/$APP" --namespace "$APP" > /dev/null
+
+          branch="$APP/v$VERSION"
+          title="⬆️ chore($APP): bump to $VERSION"
+          git switch -c "$branch"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "$title" -- "$values"
+          git push --force origin "$branch"
+          if [[ "$(gh pr list --head "$branch" --state open --json number --jq length)" == 0 ]]; then
+            gh pr create --base main --head "$branch" --title "$title" \
+              --body "$APP $current → $VERSION: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION"
+          fi
+
+          if [[ "${current%%.*}" != "${VERSION%%.*}" ]]; then
+            echo "::warning::major version: review and merge the pull request by hand"
+            exit 0
+          fi
+          # GitHub may still be computing mergeability right after the pull request is opened.
+          for attempt in 1 2 3 4 5; do
+            gh pr merge "$branch" --squash --delete-branch && exit 0
+            sleep $((attempt * 5))
+          done
+          echo "::error::could not merge the pull request"
+          exit 1
