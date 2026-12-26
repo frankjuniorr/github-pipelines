@@ -1,0 +1,54 @@
+name: Dependencies
+
+# Dependency checks of an app: its Renovate config is valid, and a pull request adds no vulnerable
+# dependency. Documentation: docs/dependencies.md
+
+on:
+  workflow_call:
+    inputs:
+      renovate-config:
+        description: Path of the caller's Renovate config. Fails when the file does not exist.
+        type: string
+        required: false
+        default: renovate.json
+      fail-on-severity:
+        description: Lowest severity that fails the dependency review (low, moderate, high, critical).
+        type: string
+        required: false
+        default: high
+
+permissions: {}
+
+jobs:
+  renovate-config:
+    name: Renovate config
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: renovate-config-validator
+        env:
+          CONFIG: ${{ inputs.renovate-config }}
+          IMAGE: ghcr.io/renovatebot/renovate:45.54.0@sha256:0e6d2c69e4c0d6c6abfa5912bd50034d7a44a8ca75f188719b975b03c88b1e3c
+        run: |
+          [[ -f "$CONFIG" ]] || { echo "::error::$CONFIG not found: every app uses Renovate"; exit 1; }
+          docker run --rm -v "$PWD:/repo:ro" -w /repo "$IMAGE" renovate-config-validator --no-global "$CONFIG"
+
+  # Needs the dependency graph (on when Dependabot alerts are enabled: scripts/setup-repo-security.sh).
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write # summary comment
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: ${{ inputs.fail-on-severity }}
+          comment-summary-in-pr: on-failure
