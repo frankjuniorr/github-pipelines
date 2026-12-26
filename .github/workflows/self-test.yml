@@ -26,3 +26,9 @@ jobs:
       contents: read
       security-events: write
     uses: ./.github/workflows/security-scan.yml
+
+  dependencies:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/dependencies.yml
