@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.0 - 2026-12-26
+
+### Features
+
+- add deploy-homelab reusable workflow (#11) (2c09e57)
+- add the dependencies reusable workflow and app Renovate preset (#12) (94ca28d)
+
+### Build and CI
+
+- **deps:** update github/codeql-action to v4.39.7 (#8) (f445196)
+
 ## 1.5.0 - 2026-12-12
 
 ### Features
