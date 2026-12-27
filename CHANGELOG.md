@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1 - 2026-12-27
+
+### Bug fixes
+
+- **docker-publish:** skip signing and attestation on private repositories (#13) (cd00b1d)
+
 ## 1.6.0 - 2026-12-26
 
 ### Features
