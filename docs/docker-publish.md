@@ -17,7 +17,7 @@ it with cosign (keyless) and attests it. See
 | `image` | `owner/repo` of the caller | name under `ghcr.io` |
 | `context` | `.` | |
 | `dockerfile` | `<context>/Dockerfile` | |
-| `platforms` | `linux/amd64,linux/arm64` | |
+| `platforms` | `linux/amd64` | comma-separated; add `linux/arm64` if the image needs it |
 | `build-args` | | one `KEY=value` per line |
 | `labels` | | extra or overriding labels, one `key=value` per line |
 | `tags` | see below | [metadata-action](https://github.com/docker/metadata-action) rules |

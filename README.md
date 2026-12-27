@@ -14,7 +14,7 @@ copies.
 | [`release.yml`](docs/release.md) | reusable workflow | GitHub Release from a SemVer tag, notes by git-cliff | available |
 | [`lint.yml`](docs/lint.md) | reusable workflow | hadolint and actionlint | available |
 | [`security-scan.yml`](docs/security-scan.md) | reusable workflow | gitleaks and Trivy | available |
-| [`docker-publish.yml`](docs/docker-publish.md) | reusable workflow | Multi-arch image build, scan, SBOM and signing | available |
+| [`docker-publish.yml`](docs/docker-publish.md) | reusable workflow | Image build, scan, SBOM and signing | available |
 | [`deploy-homelab.yml`](docs/deploy-homelab.md) | reusable workflow | Bump an app chart in the homelab repository and merge | available |
 | [`dependencies.yml`](docs/dependencies.md) | reusable workflow | Renovate config validation and dependency review | available |
 | `ci-go.yml` | reusable workflow | Go vet, lint, tests and vulnerability check | planned |

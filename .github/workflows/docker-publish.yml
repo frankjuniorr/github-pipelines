@@ -1,6 +1,6 @@
 name: Docker publish
 
-# Builds an image, scans it before anything is published, pushes it multi-arch to GHCR with SBOM and
+# Builds an image, scans it before anything is published, pushes it to GHCR with SBOM and
 # provenance, then signs and attests it. Documentation: docs/docker-publish.md
 
 on:
@@ -25,7 +25,7 @@ on:
         description: Platforms to publish, comma-separated.
         type: string
         required: false
-        default: linux/amd64,linux/arm64
+        default: linux/amd64
       build-args:
         description: Build arguments, one KEY=value per line.
         type: string
@@ -166,7 +166,7 @@ jobs:
           ignore-unfixed: true
           exit-code: ${{ inputs.scan-fail && '1' || '0' }}
 
-      # 2) Publish multi-arch with SBOM and SLSA provenance.
+      # 2) Publish with SBOM and SLSA provenance.
       - name: Log in to GHCR
         if: inputs.push
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
