@@ -17,6 +17,11 @@ vulnerable dependencies (`dependency-review`).
     uses: frankjuniorr/github-pipelines/.github/workflows/dependencies.yml@v1
 ```
 
+## Private repositories
+
+The dependency review is skipped, since on private repositories it needs the paid GitHub Advanced
+Security. The Renovate config is still validated.
+
 ## Repository settings
 
 The dependency review needs the dependency graph. It comes with Dependabot alerts, which a workflow

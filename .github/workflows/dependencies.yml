@@ -38,10 +38,11 @@ jobs:
           [[ -f "$CONFIG" ]] || { echo "::error::$CONFIG not found: every app uses Renovate"; exit 1; }
           docker run --rm -v "$PWD:/repo:ro" -w /repo "$IMAGE" renovate-config-validator --no-global "$CONFIG"
 
+  # Public repositories only (private ones need GitHub Advanced Security).
   # Needs the dependency graph (on when Dependabot alerts are enabled: scripts/setup-repo-security.sh).
   dependency-review:
     name: Dependency review
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
