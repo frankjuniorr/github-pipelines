@@ -32,6 +32,12 @@ version tag or on the default branch.
 Only the `linux/amd64` build is tested and scanned. Only fixable vulnerabilities block, and a
 `.trivyignore` in the caller repository accepts a finding.
 
+## Private repositories
+
+Images of a private repository get the SBOM and the BuildKit provenance, but are **not** signed or
+attested: GitHub artifact attestations are not available for private repositories on a personal
+account, and keyless cosign would record the repository name in the public transparency log.
+
 ## Verifying an image
 
 The certificate identity is this shared workflow, which any repository can call, so **always check
