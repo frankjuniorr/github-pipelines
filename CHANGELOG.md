@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.2 - 2026-12-27
+
+### Bug fixes
+
+- **dependencies:** skip the dependency review on private repositories (#14) (b0c3276)
+
 ## 1.6.1 - 2026-12-27
 
 ### Bug fixes
